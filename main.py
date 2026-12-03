@@ -78,6 +78,8 @@ def enfrentamiento_actual(authorization: str = Header(default="")):
                      for k in ("home", "away") if (side := match.get(k))}
             if match.get("matchupPeriodId") != current or not any(s["teamId"] == 9 for s in sides.values()):
                 continue
+            for k in sides:
+                sides[k]["scoringDays"] = [int(d) for d in match[k].get("pointsByScoringPeriod", {})]
             matches.append({**sides, "matchupPeriodId": current, "winner": match.get("winner")})
             ids.update(s["teamId"] for s in sides.values())
         teams = []
@@ -94,8 +96,8 @@ def enfrentamiento_actual(authorization: str = Header(default="")):
                                    for stat in p.get("stats", []) if stat.get("seasonId") == YEAR and stat.get("scoringPeriodId") == 0]
                 entries.append({"lineupSlotId": entry.get("lineupSlotId"), "playerPoolEntry": {"player": fields}})
             teams.append({**{k: team.get(k) for k in ("id", "name", "location", "nickname")}, "roster": {"entries": entries}})
-        return JSONResponse({"status": {"currentMatchupPeriod": current}, "schedule": matches, "teams": teams,
-                             "settings": {"scheduleSettings": {"matchupPeriods": {str(current): periods.get(str(current), [])}}}},
+        return JSONResponse({"scoringPeriodId": source.get("scoringPeriodId"), "status": {"currentMatchupPeriod": current}, "schedule": matches, "teams": teams,
+                             "settings": {"scheduleSettings": {"matchupPeriods": periods}}},
                             headers={"Cache-Control": "private, no-store", "Vary": "Authorization"})
     except (requests.RequestException, KeyError, TypeError, ValueError):
         raise HTTPException(status_code=502, detail="ESPN no pudo entregar el cruce actual.")
